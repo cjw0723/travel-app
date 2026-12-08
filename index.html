@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d6fd8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="여행경비">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>여행 경비 계산기</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--text:#1d1d1b;--sub:#6b6b66;--line:#e4e4df;--accent:#1d6fd8;--accent-text:#fff;--ok:#1a8a4a;--warn:#c06a00;--bar:#cfe0f7}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#222221;--text:#f0f0ec;--sub:#a0a09a;--line:#363634;--accent:#5b9cf0;--accent-text:#0d1b2e;--ok:#4cc27c;--warn:#f0a040;--bar:#2b4468}}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;line-height:1.5}
+main{max-width:480px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(90px + env(safe-area-inset-bottom,0px))}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:15px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:16px}
+.row{display:flex;gap:8px;margin-bottom:10px;align-items:flex-end}
+.row>div{flex:1}
+button{padding:10px 14px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-text);font-size:15px;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--sub);padding:4px 8px;font-size:18px}
+button.link{background:transparent;color:var(--accent);padding:4px 0;font-size:13px;font-weight:500}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+li small{display:block;color:var(--sub)}
+.total{font-size:26px;font-weight:700}
+.note{color:var(--sub);font-size:12px;margin-top:6px}
+.empty{color:var(--sub);font-size:14px;text-align:center;padding:8px 0}
+.rate-row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.rate-row .nm{flex:1;font-size:14px}
+.rate-row .tag{font-size:11px;color:var(--sub)}
+.rate-row input{width:110px}
+.result{font-size:20px;font-weight:700;margin-top:4px}
+.status{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:12px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}
+.tab{display:none}.tab.on{display:block}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:transparent;color:var(--sub);border-radius:0;padding:10px 0;font-size:12px;font-weight:500}
+nav button span{display:block;font-size:20px}
+nav button.on{color:var(--accent);font-weight:700}
+.bar-row{margin-bottom:12px}
+.bar-top{display:flex;justify-content:space-between;font-size:14px}
+.bar{height:10px;border-radius:6px;background:var(--bar);margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.chk{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.chk:last-child{border-bottom:0}
+.chk input{width:22px;height:22px;flex:none}
+.chk span{flex:1}
+.chk.done span{text-decoration:line-through;color:var(--sub)}
+.grp{font-size:13px;font-weight:700;color:var(--sub);margin:12px 0 2px}
+.prog{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:6px 0 10px}
+.prog i{display:block;height:100%;background:var(--ok);width:0}
+</style>
+</head>
+<body>
+<main>
+<h1>여행 경비 계산기</h1>
+<div class="status"><span id="status" class="warn">환율 불러오는 중…</span><button class="link" id="refresh">새로고침</button></div>
+
+<!-- 경비 -->
+<section class="tab on" id="t-exp">
+  <div class="card">
+    <h2>빠른 환율 변환</h2>
+    <div class="row">
+      <div><label for="qAmt">현지 금액</label><input id="qAmt" type="number" inputmode="decimal" step="any" placeholder="1000"></div>
+      <div><label for="qCur">통화</label><select id="qCur"></select></div>
+    </div>
+    <div class="result" id="qOut">₩0</div>
+    <div class="note" id="qRev"></div>
+  </div>
+  <div class="card">
+    <h2>지출 추가</h2>
+    <div class="row"><div><label for="name">항목</label><input id="name" placeholder="예: 점심"></div></div>
+    <div class="row">
+      <div><label for="amt">현지 금액</label><input id="amt" type="number" inputmode="decimal" step="any" placeholder="1500"></div>
+      <div><label for="cur">통화</label><select id="cur"></select></div>
+    </div>
+    <div class="row"><div><label for="cat">카테고리</label><select id="cat"></select></div></div>
+    <button id="add" style="width:100%">추가</button>
+  </div>
+  <div class="card">
+    <div style="color:var(--sub);font-size:13px">총 지출 (원화)</div>
+    <div class="total" id="totalKrw">₩0</div>
+    <div class="note" id="subs"></div>
+  </div>
+  <div class="card"><ul id="list"></ul></div>
+</section>
+
+<!-- 통계 -->
+<section class="tab" id="t-stat">
+  <div class="card">
+    <h2>카테고리별 지출</h2>
+    <div id="stats"></div>
+  </div>
+</section>
+
+<!-- 준비물 -->
+<section class="tab" id="t-chk">
+  <div class="card">
+    <h2>여행 준비물</h2>
+    <div id="progText" class="note" style="margin:0"></div>
+    <div class="prog"><i id="progBar"></i></div>
+    <div id="chkList"></div>
+    <button class="link" id="uncheck">체크 모두 해제</button>
+  </div>
+  <div class="card">
+    <h2>준비물 추가</h2>
+    <div class="row">
+      <div><label for="ci">준비물</label><input id="ci" placeholder="예: 선글라스"></div>
+      <div><label for="cg">분류</label><select id="cg"></select></div>
+    </div>
+    <button id="addChk" style="width:100%">추가</button>
+  </div>
+</section>
+
+<!-- 환율 -->
+<section class="tab" id="t-rate">
+  <div class="card">
+    <h2>환율 설정</h2>
+    <div class="note" style="margin:-6px 0 8px">자동 환율은 유럽중앙은행 기준 일일 참고 환율이에요. 실제 환전·카드 환율과 차이가 있을 수 있어요. 값을 직접 고치면 그 통화는 자동 갱신에서 빠져요. (1단위당 원화)</div>
+    <div id="rates"></div>
+    <div class="row" style="margin-top:10px">
+      <div><label for="nc">통화 코드·이름</label><input id="nc" placeholder="예: SGD 싱가포르"></div>
+      <div><label for="nr">1단위당 ₩</label><input id="nr" type="number" inputmode="decimal" step="any" placeholder="자동 가능"></div>
+      <button id="addRate">추가</button>
+    </div>
+    <button class="link" id="reset">환율 기본 설정으로 되돌리기</button>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-t="t-exp" class="on"><span>💴</span>경비</button>
+  <button data-t="t-stat"><span>📊</span>통계</button>
+  <button data-t="t-chk"><span>🧳</span>준비물</button>
+  <button data-t="t-rate"><span>💱</span>환율</button>
+</nav>
+
+<script>
+const SUPPORTED = ["AUD","BGN","BRL","CAD","CHF","CNY","CZK","DKK","EUR","GBP","HKD","HUF","IDR","ILS","INR","ISK","JPY","MXN","MYR","NOK","NZD","PHP","PLN","RON","SEK","SGD","THB","TRY","USD","ZAR"];
+const DEFAULT_RATES = [
+  {code:"USD", name:"미국 달러", rate:1336.45},
+  {code:"JPY", name:"일본 엔", rate:8.45},
+  {code:"EUR", name:"유로", rate:1463.3},
+  {code:"CNY", name:"중국 위안", rate:201.4},
+  {code:"THB", name:"태국 바트", rate:40.9},
+  {code:"GBP", name:"영국 파운드", rate:1810.3},
+  {code:"AUD", name:"호주 달러", rate:964.8}
+];
+const CATS = ["식비","교통","숙박","쇼핑","관광","기타"];
+const GROUPS = ["서류","전자기기","생활","돈","기타"];
+const DEFAULT_CHECK = [
+  ["서류","여권"],["서류","항공권·예약 확인서"],["서류","여행자보험"],
+  ["전자기기","휴대폰 충전기"],["전자기기","보조배터리"],["전자기기","현지 전원 어댑터"],
+  ["생활","상비약"],["생활","세면도구"],
+  ["돈","해외결제 카드"],["돈","현금 환전"]
+].map((a, i) => ({id: "d" + i, group: a[0], text: a[1], done: false}));
+
+const $ = id => document.getElementById(id);
+let rates = DEFAULT_RATES.map(r => ({...r}));
+let items = [];
+let checklist = DEFAULT_CHECK.map(c => ({...c}));
+let rateDate = "";
+
+try {
+  const raw = localStorage.getItem("travel-app-v1") || localStorage.getItem("travel-budget-live");
+  const s = JSON.parse(raw || "null");
+  if (s) {
+    if (s.rates && s.rates.length) rates = s.rates;
+    items = s.items || [];
+    rateDate = s.rateDate || "";
+    if (s.checklist) checklist = s.checklist;
+  }
+} catch (e) {}
+
+function save() {
+  try { localStorage.setItem("travel-app-v1", JSON.stringify({rates, items, rateDate, checklist})); } catch (e) {}
+}
+const won = n => "₩" + Math.round(n).toLocaleString("ko-KR");
+const rateOf = code => (rates.find(r => r.code === code) || {rate: 0}).rate;
+const num = n => Number(n).toLocaleString("ko-KR", {maximumFractionDigits: 2});
+
+async function fetchRates() {
+  const st = $("status");
+  st.className = "warn"; st.textContent = "환율 불러오는 중…";
+  const targets = rates.filter(r => !r.manual && SUPPORTED.includes(r.code)).map(r => r.code);
+  if (!targets.length) { st.className = "ok"; st.textContent = "자동 갱신할 통화가 없어요"; return; }
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch("https://api.frankfurter.dev/v1/latest?base=KRW&symbols=" + targets.join(","), {signal: ctrl.signal});
+    clearTimeout(timer);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    rates.forEach(r => { if (!r.manual && data.rates && data.rates[r.code]) r.rate = 1 / data.rates[r.code]; });
+    rateDate = data.date || "";
+    save();
+    st.className = "ok";
+    st.textContent = "✓ 자동 환율 적용됨" + (rateDate ? " (기준일 " + rateDate + ")" : "");
+    renderAll(true);
+  } catch (e) {
+    st.className = "warn";
+    st.textContent = "자동 환율 실패 · 저장된 환율 사용 중" + (rateDate ? " (기준일 " + rateDate + ")" : "");
+  }
+}
+
+function fillSelect(sel, opts) {
+  const keep = sel.value;
+  sel.innerHTML = "";
+  opts.forEach(o => {
+    const el = document.createElement("option");
+    el.value = o.value; el.textContent = o.label;
+    sel.appendChild(el);
+  });
+  if (opts.some(o => o.value === keep)) sel.value = keep;
+}
+const curOpts = () => rates.map(r => ({value: r.code, label: r.code + " " + r.name}));
+
+function renderQuick() {
+  const amt = parseFloat($("qAmt").value) || 0;
+  const r = rateOf($("qCur").value);
+  $("qOut").textContent = "= " + won(amt * r);
+  $("qRev").textContent = r ? "₩10,000 ≈ " + num(10000 / r) + " " + $("qCur").value : "";
+}
+
+function renderRates() {
+  const box = $("rates");
+  box.innerHTML = "";
+  rates.forEach((r, i) => {
+    const row = document.createElement("div");
+    row.className = "rate-row";
+    const nm = document.createElement("div");
+    nm.className = "nm";
+    nm.textContent = r.code + " " + r.name + " ";
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = r.manual ? "(직접 입력)" : SUPPORTED.includes(r.code) ? "(자동)" : "(수동)";
+    nm.appendChild(tag);
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.step = "any"; inp.inputMode = "decimal";
+    inp.value = Math.round(r.rate * 10000) / 10000;
+    inp.addEventListener("change", () => { r.rate = parseFloat(inp.value) || 0; r.manual = true; save(); renderAll(true); });
+    const del = document.createElement("button");
+    del.className = "ghost"; del.textContent = "✕";
+    del.onclick = () => { rates.splice(i, 1); save(); renderAll(true); };
+    row.append(nm, inp, del);
+    box.appendChild(row);
+  });
+}
+
+function renderList() {
+  let sum = 0;
+  const per = {};
+  const list = $("list");
+  list.innerHTML = "";
+  if (!items.length) list.innerHTML = '<div class="empty">아직 추가한 지출이 없어요</div>';
+  items.forEach((it, idx) => {
+    const krw = it.amt * rateOf(it.code);
+    sum += krw;
+    per[it.code] = (per[it.code] || 0) + it.amt;
+    const li = document.createElement("li");
+    const left = document.createElement("div");
+    const st = document.createElement("strong"); st.textContent = it.name;
+    const sm = document.createElement("small"); sm.textContent = (it.cat || "기타") + " · " + num(it.amt) + " " + it.code;
+    left.append(st, sm);
+    const right = document.createElement("div");
+    right.append(document.createTextNode(won(krw) + " "));
+    const del = document.createElement("button");
+    del.className = "ghost"; del.textContent = "✕";
+    del.onclick = () => { items.splice(idx, 1); save(); renderAll(false); };
+    right.appendChild(del);
+    li.append(left, right);
+    list.appendChild(li);
+  });
+  $("totalKrw").textContent = won(sum);
+  $("subs").textContent = Object.keys(per).map(c => num(per[c]) + " " + c).join(" · ");
+}
+
+function renderStats() {
+  const box = $("stats");
+  box.innerHTML = "";
+  const per = {};
+  let sum = 0;
+  items.forEach(it => {
+    const k = it.amt * rateOf(it.code);
+    const c = it.cat || "기타";
+    per[c] = (per[c] || 0) + k;
+    sum += k;
+  });
+  const keys = Object.keys(per).sort((a, b) => per[b] - per[a]);
+  if (!keys.length || !sum) { box.innerHTML = '<div class="empty">지출을 추가하면 여기에 통계가 나와요</div>'; return; }
+  keys.forEach(c => {
+    const pct = per[c] / sum * 100;
+    const wrap = document.createElement("div");
+    wrap.className = "bar-row";
+    const top = document.createElement("div");
+    top.className = "bar-top";
+    const l = document.createElement("span"); l.textContent = c;
+    const r = document.createElement("span"); r.textContent = won(per[c]) + " (" + Math.round(pct) + "%)";
+    top.append(l, r);
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("i");
+    fill.style.width = pct + "%";
+    bar.appendChild(fill);
+    wrap.append(top, bar);
+    box.appendChild(wrap);
+  });
+}
+
+function renderChecklist() {
+  const box = $("chkList");
+  box.innerHTML = "";
+  const done = checklist.filter(c => c.done).length;
+  $("progText").textContent = "준비 완료 " + done + " / " + checklist.length;
+  $("progBar").style.width = (checklist.length ? done / checklist.length * 100 : 0) + "%";
+  const groups = GROUPS.filter(g => checklist.some(c => c.group === g));
+  groups.forEach(g => {
+    const h = document.createElement("div");
+    h.className = "grp"; h.textContent = g;
+    box.appendChild(h);
+    checklist.filter(c => c.group === g).forEach(c => {
+      const row = document.createElement("label");
+      row.className = "chk" + (c.done ? " done" : "");
+      row.style.color = "var(--text)"; row.style.fontSize = "16px"; row.style.marginBottom = "0";
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = c.done;
+      cb.onchange = () => { c.done = cb.checked; save(); renderChecklist(); };
+      const sp = document.createElement("span"); sp.textContent = c.text;
+      const del = document.createElement("button");
+      del.className = "ghost"; del.textContent = "✕";
+      del.onclick = e => { e.preventDefault(); checklist = checklist.filter(x => x !== c); save(); renderChecklist(); };
+      row.append(cb, sp, del);
+      box.appendChild(row);
+    });
+  });
+  if (!checklist.length) box.innerHTML = '<div class="empty">준비물이 비어 있어요</div>';
+}
+
+function renderAll(refreshSelects) {
+  if (refreshSelects) {
+    fillSelect($("cur"), curOpts()); fillSelect($("qCur"), curOpts()); renderRates();
+  }
+  renderQuick(); renderList(); renderStats(); renderChecklist();
+}
+
+$("add").onclick = () => {
+  const amt = parseFloat($("amt").value);
+  if (!amt) return;
+  items.push({name: $("name").value || "지출", amt, code: $("cur").value, cat: $("cat").value});
+  $("name").value = ""; $("amt").value = "";
+  save(); renderAll(false);
+};
+$("addChk").onclick = () => {
+  const t = $("ci").value.trim();
+  if (!t) return;
+  checklist.push({id: "c" + Date.now(), group: $("cg").value, text: t, done: false});
+  $("ci").value = "";
+  save(); renderChecklist();
+};
+$("uncheck").onclick = () => { checklist.forEach(c => c.done = false); save(); renderChecklist(); };
+$("addRate").onclick = () => {
+  const raw = $("nc").value.trim();
+  if (!raw) return;
+  const parts = raw.split(/\s+/);
+  const code = parts[0].toUpperCase();
+  const name = parts.slice(1).join(" ") || "직접 추가";
+  const rate = parseFloat($("nr").value);
+  const auto = SUPPORTED.includes(code);
+  if (rates.some(r => r.code === code)) return;
+  if (!rate && !auto) return;
+  rates.push({code, name, rate: rate || 0, manual: !!rate});
+  $("nc").value = ""; $("nr").value = "";
+  save(); renderAll(true);
+  if (auto && !rate) fetchRates();
+};
+$("reset").onclick = () => { rates = DEFAULT_RATES.map(r => ({...r})); save(); renderAll(true); fetchRates(); };
+$("refresh").onclick = fetchRates;
+$("qAmt").addEventListener("input", renderQuick);
+$("qCur").addEventListener("change", renderQuick);
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.id === b.dataset.t));
+  window.scrollTo(0, 0);
+});
+
+fillSelect($("cat"), CATS.map(c => ({value: c, label: c})));
+fillSelect($("cg"), GROUPS.map(c => ({value: c, label: c})));
+fillSelect($("cur"), curOpts()); fillSelect($("qCur"), curOpts());
+if (rates.some(r => r.code === "JPY")) { $("cur").value = "JPY"; $("qCur").value = "JPY"; }
+renderAll(true);
+fetchRates();
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
